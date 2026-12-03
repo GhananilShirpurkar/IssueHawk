@@ -16,6 +16,15 @@ Unlike static scrapers that lock you in beginner loops, IssueHawk tracks your de
 
 ---
 
+## 📊 Results
+
+* **Production Run History:** Since June 2026: **130+ daily runs** (`136` cron archive commits, **110 curated reports** archived from `2026-06-16` to `2026-12-02`), **1,105 issues** tracked in `data/memory.db`, **952** dispatched via Resend email / webhooks, **153** filtered as claimed or low-score, currently at **`Core Contributor` (Level 3)** progression.
+* **Sample Output:** [Example Report](reports/report_20261104_200641.md)
+
+> **Commit History Note:** Top commits are auto-cron data archives (`chore: archive reports and update memory state [skip ci]`) — scroll to June–September 2026 commits for the core engineering history.
+
+---
+
 ## 🚀 Key Features
 
 *   **📈 Developer Progression Engine (`tools/evolution.py`):** Automatically tracks experience points (XP), graduates your skill tier (`Apprentice` ➔ `Contributor` ➔ `Core Contributor` ➔ `Mentorship Ready`), and syncs merged PRs from your GitHub profile.
@@ -130,6 +139,8 @@ uv run python main.py --progress
 uv run python main.py --run-now
 # Force re-evaluation bypassing memory cache
 uv run python main.py --run-now --force
+# Dry run (generate report & terminal table without sending emails or webhooks)
+uv run python main.py --run-now --dry-run
 ```
 
 #### 3. Mark an Issue Completed & Earn XP
@@ -147,10 +158,12 @@ uv run python main.py --sync-profile
 uv run python main.py --view
 ```
 
-#### 6. Test Newsletter & Webhook Dispatches
+#### 6. Test Newsletter, Webhook Dispatches & Stats Export
 ```bash
 uv run python main.py --test-mail
+uv run python main.py --test-mail --dry-run
 uv run python main.py --test-webhooks
+uv run python main.py --export-stats
 ```
 
 #### 7. Start Scheduled Daemon

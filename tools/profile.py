@@ -1,8 +1,8 @@
-import os
 import logging
+import os
+
 import yaml
 from pydantic import BaseModel, Field
-from typing import List, Dict, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -18,36 +18,52 @@ TIER_MAPPING = {
     "expert": "mentorship_ready",
 }
 
+
 class Preferences(BaseModel):
     focus: str = "Subsystem architecture, high-impact core features, performance optimizations, and LFX/GSoC portfolio issues."
-    avoid: str = "Pure documentation, typos, DevOps/CI-only configuration, or trivial 1-line changes."
+    avoid: str = (
+        "Pure documentation, typos, DevOps/CI-only configuration, or trivial 1-line changes."
+    )
+
 
 class DeveloperProfile(BaseModel):
     name: str = "Growth Developer"
-    github_username: Optional[str] = None
+    github_username: str | None = None
     skill_level: str = "intermediate"
     tier: str = "contributor"  # apprentice | contributor | core_contributor | mentorship_ready
     auto_graduate: bool = True
     track: str = "lfx_gsoc_ready"  # lfx_gsoc_ready | core_contributor | general_open_source
-    target_foundations: List[str] = Field(default_factory=lambda: [
-        "cncf", "lfx", "apache", "gsoc"
-    ])
-    skills: List[str] = Field(default_factory=lambda: [
-        "FastAPI", "LangGraph", "React", "RAG pipelines", "Python async", "AI Agents"
-    ])
-    languages: List[str] = Field(default_factory=lambda: [
-        "python", "typescript", "javascript"
-    ])
-    topics: List[str] = Field(default_factory=lambda: [
-        "fastapi", "react", "nextjs", "django", "nodejs", "agents"
-    ])
+    target_foundations: list[str] = Field(default_factory=lambda: ["cncf", "lfx", "apache", "gsoc"])
+    skills: list[str] = Field(
+        default_factory=lambda: [
+            "FastAPI",
+            "LangGraph",
+            "React",
+            "RAG pipelines",
+            "Python async",
+            "AI Agents",
+        ]
+    )
+    languages: list[str] = Field(default_factory=lambda: ["python", "typescript", "javascript"])
+    topics: list[str] = Field(
+        default_factory=lambda: ["fastapi", "react", "nextjs", "django", "nodejs", "agents"]
+    )
     preferences: Preferences = Field(default_factory=Preferences)
     min_score: int = 6
     max_results: int = 15
     min_stars: int = 50
-    exclude_labels: List[str] = Field(default_factory=lambda: [
-        "documentation", "docs", "typo", "typos", "wontfix", "invalid", "duplicate", "question"
-    ])
+    exclude_labels: list[str] = Field(
+        default_factory=lambda: [
+            "documentation",
+            "docs",
+            "typo",
+            "typos",
+            "wontfix",
+            "invalid",
+            "duplicate",
+            "question",
+        ]
+    )
     filter_claimed: bool = True
     filter_inactive_repos: bool = True
 
@@ -65,41 +81,46 @@ class DeveloperProfile(BaseModel):
                 "apprentice": "beginner",
                 "contributor": "intermediate",
                 "core_contributor": "advanced",
-                "mentorship_ready": "advanced"
+                "mentorship_ready": "advanced",
             }
             self.skill_level = reverse_map.get(self.tier, self.skill_level)
 
-_cached_profile: Optional[DeveloperProfile] = None
 
-def load_profile(path: Optional[str] = None) -> DeveloperProfile:
+_cached_profile: DeveloperProfile | None = None
+
+
+def load_profile(path: str | None = None) -> DeveloperProfile:
     """Loads developer profile from profile.yaml or falls back to defaults."""
     global _cached_profile
     profile_path = path or DEFAULT_PROFILE_PATH
-    
+
     if not os.path.exists(profile_path):
         logger.warning(f"Profile config not found at {profile_path}. Using built-in defaults.")
         _cached_profile = DeveloperProfile()
         return _cached_profile
-        
+
     try:
-        with open(profile_path, "r", encoding="utf-8") as f:
+        with open(profile_path, encoding="utf-8") as f:
             data = yaml.safe_load(f)
-            
+
         profile_data = data.get("profile", {}) if isinstance(data, dict) else {}
         _cached_profile = DeveloperProfile(**profile_data)
-        logger.info(f"Loaded profile for '{_cached_profile.name}' [Tier: {_cached_profile.tier}] from {profile_path}")
+        logger.info(
+            f"Loaded profile for '{_cached_profile.name}' [Tier: {_cached_profile.tier}] from {profile_path}"
+        )
         return _cached_profile
     except Exception as e:
         logger.error(f"Error parsing profile from {profile_path}: {e}. Falling back to defaults.")
         _cached_profile = DeveloperProfile()
         return _cached_profile
 
+
 def build_system_prompt(profile: DeveloperProfile) -> str:
     """Dynamically generates the Gemini evaluation system prompt using the profile and High-Impact Portfolio Rubric."""
     skills_str = ", ".join(profile.skills)
     languages_str = ", ".join(profile.languages)
     foundations_str = ", ".join(profile.target_foundations)
-    
+
     return f"""You are a distinguished open-source maintainer, Google Summer of Code (GSoC) mentor, and Linux Foundation (LFX) evaluator.
 Your goal is to evaluate open-source GitHub issues and curate meaningful opportunities that will uplift the developer's engineering stature and technical portfolio.
 

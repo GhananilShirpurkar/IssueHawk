@@ -1,0 +1,18 @@
+{
+  "generated_at": "2026-12-03T16:25:45.916365+00:00",
+  "reports_count": 110,
+  "issues": {
+    "total_tracked": 1105,
+    "emailed": 952,
+    "skipped_low_score": 58,
+    "claimed": 95,
+    "inactive_repo": 0,
+    "processed": 0
+  },
+  "progression": {
+    "tier": "core_contributor",
+    "xp": 0,
+    "completed_count": 0,
+    "synced_pr_count": 0
+  }
+}

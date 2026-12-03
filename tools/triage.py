@@ -1,9 +1,8 @@
-import re
-import os
-import time
 import logging
+import os
+import re
+
 import requests
-from typing import Tuple, List, Dict, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -17,13 +16,14 @@ CLAIMED_PHRASES = [
     r"\bpr is up\b",
     r"\bopened a pr\b",
     r"\bcreated a pull request\b",
-    r"\btaking this up\b"
+    r"\btaking this up\b",
 ]
 CLAIMED_REGEX = re.compile("|".join(CLAIMED_PHRASES), re.IGNORECASE)
 
-_repo_vitality_cache: Dict[str, Tuple[bool, str]] = {}
+_repo_vitality_cache: dict[str, tuple[bool, str]] = {}
 
-def is_issue_claimed(issue: dict, token: Optional[str] = None) -> Tuple[bool, str]:
+
+def is_issue_claimed(issue: dict, token: str | None = None) -> tuple[bool, str]:
     """
     Determines if an issue has already been claimed or worked on:
     1. Checks if assignees list is non-empty.
@@ -34,35 +34,39 @@ def is_issue_claimed(issue: dict, token: Optional[str] = None) -> Tuple[bool, st
     assignees = issue.get("assignees", [])
     if assignees:
         return True, f"Already assigned to {len(assignees)} developer(s)"
-        
+
     # 2. Label check
-    labels = [l.lower() for l in issue.get("labels", [])]
+    labels = [lbl.lower() for lbl in issue.get("labels", [])]
     for label in labels:
-        if any(term in label for term in ("in progress", "claimed", "assigned", "pr open", "has-pr")):
+        if any(
+            term in label for term in ("in progress", "claimed", "assigned", "pr open", "has-pr")
+        ):
             return True, f"Label indicates active work: {label}"
-            
+
     # 3. Comments check (if API token is available and repo/issue_number can be parsed)
     comments_count = issue.get("comments_count", 0)
     url = issue.get("url", "")
-    
+
     # URL format: https://github.com/owner/repo/issues/123
     match = re.search(r"github\.com/([^/]+)/([^/]+)/issues/(\d+)", url)
     if not match:
         return False, ""
-        
+
     owner, repo_name, issue_num = match.groups()
     github_token = token or os.getenv("ACCESS_TOKEN_GITHUB") or os.getenv("GITHUB_TOKEN")
-    
+
     # Only fetch comments if there are few comments or token is available
     if comments_count > 0 and github_token:
-        comments_url = f"https://api.github.com/repos/{owner}/{repo_name}/issues/{issue_num}/comments"
+        comments_url = (
+            f"https://api.github.com/repos/{owner}/{repo_name}/issues/{issue_num}/comments"
+        )
         headers = {
             "Accept": "application/vnd.github+json",
             "Authorization": f"Bearer {github_token}",
-            "X-GitHub-Api-Version": "2022-11-28"
+            "X-GitHub-Api-Version": "2022-11-28",
         }
         params = {"per_page": 5, "sort": "created", "direction": "desc"}
-        
+
         try:
             resp = requests.get(comments_url, headers=headers, params=params, timeout=5)
             if resp.ok:
@@ -74,29 +78,30 @@ def is_issue_claimed(issue: dict, token: Optional[str] = None) -> Tuple[bool, st
                         return True, f"Claimed in comment by @{author}"
         except Exception as e:
             logger.debug(f"Could not inspect comments for {url}: {e}")
-            
+
     return False, ""
 
-def is_repo_vital(repo_name: str, token: Optional[str] = None) -> Tuple[bool, str]:
+
+def is_repo_vital(repo_name: str, token: str | None = None) -> tuple[bool, str]:
     """
     Verifies that the repository is active and not archived or abandoned.
     Results are cached in-memory per run.
     """
     if repo_name in _repo_vitality_cache:
         return _repo_vitality_cache[repo_name]
-        
+
     github_token = token or os.getenv("ACCESS_TOKEN_GITHUB") or os.getenv("GITHUB_TOKEN")
     if not github_token or "/" not in repo_name:
         _repo_vitality_cache[repo_name] = (True, "Unverified (no token)")
         return _repo_vitality_cache[repo_name]
-        
+
     api_url = f"https://api.github.com/repos/{repo_name}"
     headers = {
         "Accept": "application/vnd.github+json",
         "Authorization": f"Bearer {github_token}",
-        "X-GitHub-Api-Version": "2022-11-28"
+        "X-GitHub-Api-Version": "2022-11-28",
     }
-    
+
     try:
         resp = requests.get(api_url, headers=headers, timeout=5)
         if resp.status_code == 404:
@@ -113,31 +118,30 @@ def is_repo_vital(repo_name: str, token: Optional[str] = None) -> Tuple[bool, st
                 res = (False, "Repository is disabled")
                 _repo_vitality_cache[repo_name] = res
                 return res
-                
+
             res = (True, "Repository is active")
             _repo_vitality_cache[repo_name] = res
             return res
     except Exception as e:
         logger.debug(f"Error checking vitality for {repo_name}: {e}")
-        
+
     res = (True, "Default active")
     _repo_vitality_cache[repo_name] = res
     return res
 
+
 def triage_issues(
-    issues: List[dict],
-    filter_claimed: bool = True,
-    filter_inactive: bool = True
-) -> Tuple[List[dict], List[dict]]:
+    issues: list[dict], filter_claimed: bool = True, filter_inactive: bool = True
+) -> tuple[list[dict], list[dict]]:
     """
     Triages issues into accepted candidates and rejected issues with reasons.
     """
     accepted = []
     rejected = []
-    
+
     for issue in issues:
         repo_name = issue.get("repo", "")
-        
+
         # Check repo vitality
         if filter_inactive and repo_name:
             is_vital, reason = is_repo_vital(repo_name)
@@ -146,7 +150,7 @@ def triage_issues(
                 issue["rejection_status"] = "inactive_repo"
                 rejected.append(issue)
                 continue
-                
+
         # Check claimed status
         if filter_claimed:
             claimed, reason = is_issue_claimed(issue)
@@ -155,8 +159,8 @@ def triage_issues(
                 issue["rejection_status"] = "claimed"
                 rejected.append(issue)
                 continue
-                
+
         accepted.append(issue)
-        
+
     logger.info(f"Triage complete: {len(accepted)} accepted, {len(rejected)} rejected.")
     return accepted, rejected

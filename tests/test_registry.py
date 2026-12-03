@@ -1,18 +1,14 @@
-from tools.registry import (
-    get_tier_labels,
-    detect_foundation,
-    get_foundation_repos,
-    TIER_LABELS,
-    FOUNDATION_REGISTRY
-)
+from tools.registry import detect_foundation, get_foundation_repos, get_tier_labels
+
 
 def test_get_tier_labels():
     apprentice_labels = get_tier_labels("apprentice")
     assert "good first issue" in apprentice_labels
-    
+
     mentorship_labels = get_tier_labels("mentorship_ready")
     assert "lfx-mentorship" in mentorship_labels or "gsoc" in mentorship_labels
     assert "RFC" in mentorship_labels
+
 
 def test_detect_foundation():
     assert detect_foundation("kubernetes/kubernetes") == "CNCF"
@@ -20,6 +16,7 @@ def test_detect_foundation():
     assert detect_foundation("hyperledger/fabric") == "LFX"
     assert detect_foundation("python/cpython") == "GSoC"
     assert detect_foundation("some-random-user/repo") is None
+
 
 def test_get_foundation_repos():
     repos = get_foundation_repos(["cncf", "apache"])

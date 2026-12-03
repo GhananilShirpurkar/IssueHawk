@@ -1,0 +1,34 @@
+name: Weekly Stats Archive
+
+on:
+  schedule:
+    # Run every Sunday at 14:00 UTC
+    - cron: '0 14 * * 0'
+  workflow_dispatch:
+
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install Dependencies
+        run: pip install -r requirements.txt
+
+      - name: Export Stats JSON
+        run: python main.py --export-stats
+
+      - name: Commit & Push Weekly Stats
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/stats.json
+          git diff-index --quiet HEAD || git commit -m "chore: update weekly stats.json [skip ci]"
+          git push

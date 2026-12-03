@@ -1,7 +1,8 @@
 import os
 import tempfile
-import pytest
-from tools.profile import load_profile, build_system_prompt, DeveloperProfile
+
+from tools.profile import DeveloperProfile, build_system_prompt, load_profile
+
 
 def test_default_profile_loading():
     profile = load_profile()
@@ -10,6 +11,7 @@ def test_default_profile_loading():
     assert "python" in profile.languages
     assert profile.min_score >= 1
     assert profile.max_results >= 1
+
 
 def test_custom_profile_yaml():
     yaml_content = """
@@ -30,7 +32,7 @@ profile:
     with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False) as f:
         f.write(yaml_content)
         temp_path = f.name
-        
+
     try:
         custom_profile = load_profile(temp_path)
         assert custom_profile.name == "Rust Systems Engineer"
@@ -42,12 +44,13 @@ profile:
         if os.path.exists(temp_path):
             os.remove(temp_path)
 
+
 def test_prompt_generation():
     profile = DeveloperProfile(
         name="Test Dev",
         skill_level="intermediate",
         skills=["FastAPI", "Postgres"],
-        languages=["python"]
+        languages=["python"],
     )
     prompt = build_system_prompt(profile)
     assert "FastAPI" in prompt

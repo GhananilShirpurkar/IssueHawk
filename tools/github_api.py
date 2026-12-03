@@ -5,14 +5,14 @@ Fetches open issues from the GitHub Search API and direct repository endpoints.
 Supports dynamic tier labels, foundation-specific searches, and prestige organization filters.
 """
 
+import logging
 import os
 import time
-import logging
-from typing import Optional, List, Dict
+
 import requests
 from dotenv import load_dotenv
 
-from tools.registry import detect_foundation, get_tier_labels, get_foundation_repos
+from tools.registry import detect_foundation, get_foundation_repos, get_tier_labels
 
 load_dotenv()
 
@@ -24,10 +24,7 @@ RATE_LIMIT_PAUSE = 60  # seconds to wait when rate limit is hit
 
 
 def _build_query(
-    languages: list, 
-    topics: list, 
-    labels: Optional[list] = None, 
-    min_stars: int = 0
+    languages: list, topics: list, labels: list | None = None, min_stars: int = 0
 ) -> str:
     """
     Build a GitHub search query string from languages, topics, tier labels, and star filters.
@@ -40,11 +37,9 @@ def _build_query(
         label_clauses = [f'label:"{lbl}"' for lbl in target_labels[:3]]
         parts.append(f"({' OR '.join(label_clauses)})")
 
-    for lang in languages:
-        parts.append(f"language:{lang}")
+    parts.extend(f"language:{lang}" for lang in languages)
 
-    for topic in topics[:5]:
-        parts.append(f"topic:{topic}")
+    parts.extend(f"topic:{topic}" for topic in topics[:5])
 
     if min_stars > 0:
         parts.append(f"stars:>={min_stars}")
@@ -53,11 +48,7 @@ def _build_query(
 
 
 def fetch_github_issues(
-    languages: list, 
-    topics: list, 
-    limit: int = 30,
-    labels: Optional[list] = None,
-    min_stars: int = 0
+    languages: list, topics: list, limit: int = 30, labels: list | None = None, min_stars: int = 0
 ) -> list[dict]:
     """
     Fetch open issues from the GitHub Search API based on profile parameters.
@@ -70,7 +61,9 @@ def fetch_github_issues(
     if token:
         headers["Authorization"] = f"Bearer {token}"
     else:
-        logger.warning("Neither ACCESS_TOKEN_GITHUB nor GITHUB_TOKEN is set — requests will use unauthenticated rate limit.")
+        logger.warning(
+            "Neither ACCESS_TOKEN_GITHUB nor GITHUB_TOKEN is set — requests will use unauthenticated rate limit."
+        )
 
     query = _build_query(languages, topics, labels=labels, min_stars=min_stars)
     params = {
@@ -122,26 +115,34 @@ def fetch_github_issues(
         repo = repo_url.removeprefix("https://api.github.com/repos/") if repo_url else ""
         foundation = detect_foundation(repo)
 
-        issues.append({
-            "id": item.get("id"),
-            "title": item.get("title", ""),
-            "url": item.get("html_url", ""),
-            "repo": repo,
-            "labels": [label["name"] for label in item.get("labels", []) if isinstance(label, dict) and "name" in label],
-            "body": (item.get("body") or "").strip(),
-            "assignees": [a.get("login") for a in item.get("assignees", []) if isinstance(a, dict) and "login" in a],
-            "comments_count": item.get("comments", 0),
-            "foundation": foundation,
-            "source": "github_search",
-        })
+        issues.append(
+            {
+                "id": item.get("id"),
+                "title": item.get("title", ""),
+                "url": item.get("html_url", ""),
+                "repo": repo,
+                "labels": [
+                    label["name"]
+                    for label in item.get("labels", [])
+                    if isinstance(label, dict) and "name" in label
+                ],
+                "body": (item.get("body") or "").strip(),
+                "assignees": [
+                    a.get("login")
+                    for a in item.get("assignees", [])
+                    if isinstance(a, dict) and "login" in a
+                ],
+                "comments_count": item.get("comments", 0),
+                "foundation": foundation,
+                "source": "github_search",
+            }
+        )
 
     return issues
 
 
 def fetch_issues_from_repositories(
-    repos: list[dict], 
-    max_results: int = 30,
-    labels: Optional[list] = None
+    repos: list[dict], max_results: int = 30, labels: list | None = None
 ) -> list[dict]:
     """
     Fetch open issues from a list of specific repositories with their custom labels.
@@ -154,25 +155,25 @@ def fetch_issues_from_repositories(
     }
     if token:
         headers["Authorization"] = f"Bearer {token}"
-    
+
     issues = []
     for item in repos[:20]:
         repo_name = item.get("repo")
         default_label = item.get("label", "help wanted")
         target_label = labels[0] if labels else default_label
-        
+
         if not repo_name or "/" not in repo_name:
             continue
-            
+
         repo_api_url = f"https://api.github.com/repos/{repo_name}/issues"
         params = {
             "labels": target_label,
             "state": "open",
             "per_page": 5,
             "sort": "updated",
-            "direction": "desc"
+            "direction": "desc",
         }
-        
+
         logger.debug("Fetching issues for repo %s with label '%s'", repo_name, target_label)
         try:
             response = requests.get(repo_api_url, headers=headers, params=params, timeout=10)
@@ -183,8 +184,10 @@ def fetch_issues_from_repositories(
                     wait = max(reset_at - int(time.time()), 0) + 1
                     logger.warning("GitHub rate limit hit. Waiting %d seconds...", wait)
                     time.sleep(min(wait, RATE_LIMIT_PAUSE))
-                    response = requests.get(repo_api_url, headers=headers, params=params, timeout=10)
-            
+                    response = requests.get(
+                        repo_api_url, headers=headers, params=params, timeout=10
+                    )
+
             if response.ok:
                 raw_items = response.json()
                 if isinstance(raw_items, list):
@@ -193,30 +196,38 @@ def fetch_issues_from_repositories(
                         if "pull_request" in raw_item:
                             continue
                         foundation = item.get("foundation") or detect_foundation(repo_name)
-                        issues.append({
-                            "id": raw_item.get("id"),
-                            "title": raw_item.get("title", ""),
-                            "url": raw_item.get("html_url", ""),
-                            "repo": repo_name,
-                            "labels": [l["name"] for l in raw_item.get("labels", []) if isinstance(l, dict) and "name" in l],
-                            "body": (raw_item.get("body") or "").strip(),
-                            "assignees": [a.get("login") for a in raw_item.get("assignees", []) if isinstance(a, dict) and "login" in a],
-                            "comments_count": raw_item.get("comments", 0),
-                            "foundation": foundation,
-                            "source": "foundation_repo" if foundation else "repo_direct",
-                        })
+                        issues.append(
+                            {
+                                "id": raw_item.get("id"),
+                                "title": raw_item.get("title", ""),
+                                "url": raw_item.get("html_url", ""),
+                                "repo": repo_name,
+                                "labels": [
+                                    lbl["name"]
+                                    for lbl in raw_item.get("labels", [])
+                                    if isinstance(lbl, dict) and "name" in lbl
+                                ],
+                                "body": (raw_item.get("body") or "").strip(),
+                                "assignees": [
+                                    a.get("login")
+                                    for a in raw_item.get("assignees", [])
+                                    if isinstance(a, dict) and "login" in a
+                                ],
+                                "comments_count": raw_item.get("comments", 0),
+                                "foundation": foundation,
+                                "source": "foundation_repo" if foundation else "repo_direct",
+                            }
+                        )
             else:
                 logger.debug("Repo %s returned status %d", repo_name, response.status_code)
         except Exception as e:
             logger.debug("Error fetching issues for %s: %s", repo_name, e)
-            
+
     return issues[:max_results]
 
 
 def fetch_foundation_issues(
-    target_foundations: list[str],
-    tier: str = "contributor",
-    limit: int = 30
+    target_foundations: list[str], tier: str = "contributor", limit: int = 30
 ) -> list[dict]:
     """
     Directly queries premier foundation repositories (CNCF, LFX, Apache, GSoC)

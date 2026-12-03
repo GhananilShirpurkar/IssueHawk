@@ -5,29 +5,10 @@ Curated registry of premier open-source foundations (CNCF, Linux Foundation / LF
 Apache, GSoC) and dynamic tier-based search strategies for IssueHawk.
 """
 
-from typing import Dict, List, Optional
-
-TIER_LABELS: Dict[str, List[str]] = {
-    "apprentice": [
-        "good first issue",
-        "beginner-friendly",
-        "easy",
-        "starter",
-        "first-timers-only"
-    ],
-    "contributor": [
-        "help wanted",
-        "bug",
-        "enhancement",
-        "good first issue"
-    ],
-    "core_contributor": [
-        "help wanted",
-        "enhancement",
-        "feature",
-        "performance",
-        "refactor"
-    ],
+TIER_LABELS: dict[str, list[str]] = {
+    "apprentice": ["good first issue", "beginner-friendly", "easy", "starter", "first-timers-only"],
+    "contributor": ["help wanted", "bug", "enhancement", "good first issue"],
+    "core_contributor": ["help wanted", "enhancement", "feature", "performance", "refactor"],
     "mentorship_ready": [
         "lfx-mentorship",
         "gsoc",
@@ -36,11 +17,11 @@ TIER_LABELS: Dict[str, List[str]] = {
         "core",
         "RFC",
         "architecture",
-        "subsystem"
-    ]
+        "subsystem",
+    ],
 }
 
-FOUNDATION_REGISTRY: Dict[str, Dict] = {
+FOUNDATION_REGISTRY: dict[str, dict] = {
     "cncf": {
         "name": "Cloud Native Computing Foundation (CNCF)",
         "badge": "CNCF",
@@ -56,7 +37,7 @@ FOUNDATION_REGISTRY: Dict[str, Dict] = {
             "open-telemetry/opentelemetry-python",
             "open-telemetry/opentelemetry-js",
         ],
-        "default_labels": ["help wanted", "good first issue", "enhancement"]
+        "default_labels": ["help wanted", "good first issue", "enhancement"],
     },
     "lfx": {
         "name": "Linux Foundation Mentorship (LFX)",
@@ -69,7 +50,7 @@ FOUNDATION_REGISTRY: Dict[str, Dict] = {
             "open-telemetry/opentelemetry-specification",
             "confidential-containers/cloud-api-adaptor",
         ],
-        "default_labels": ["lfx-mentorship", "help wanted", "enhancement"]
+        "default_labels": ["lfx-mentorship", "help wanted", "enhancement"],
     },
     "apache": {
         "name": "Apache Software Foundation",
@@ -81,9 +62,9 @@ FOUNDATION_REGISTRY: Dict[str, Dict] = {
             "apache/kafka",
             "apache/superset",
             "apache/iceberg",
-            "apache/arrow-datafusion"
+            "apache/arrow-datafusion",
         ],
-        "default_labels": ["help wanted", "good-first-issue", "enhancement"]
+        "default_labels": ["help wanted", "good-first-issue", "enhancement"],
     },
     "gsoc": {
         "name": "Google Summer of Code Participating Orgs",
@@ -97,28 +78,31 @@ FOUNDATION_REGISTRY: Dict[str, Dict] = {
             "fastapi/fastapi",
             "langchain-ai/langchain",
             "facebook/react",
-            "vercel/next.js"
+            "vercel/next.js",
         ],
-        "default_labels": ["gsoc", "help wanted", "good first issue", "enhancement"]
-    }
+        "default_labels": ["gsoc", "help wanted", "good first issue", "enhancement"],
+    },
 }
 
-def get_tier_labels(tier: str) -> List[str]:
+
+def get_tier_labels(tier: str) -> list[str]:
     """Returns query labels suitable for the developer's experience tier."""
     return TIER_LABELS.get(tier.lower(), TIER_LABELS["contributor"])
 
-def detect_foundation(repo_name: str) -> Optional[str]:
+
+def detect_foundation(repo_name: str) -> str | None:
     """Detects if a repo belongs to a known prestigious foundation or program."""
     if not repo_name:
         return None
     repo_lower = repo_name.lower()
-    for foundation_key, info in FOUNDATION_REGISTRY.items():
+    for info in FOUNDATION_REGISTRY.values():
         for r in info["repos"]:
             if r.lower() == repo_lower or repo_lower.startswith(r.split("/")[0].lower() + "/"):
                 return info["badge"]
     return None
 
-def get_foundation_repos(foundation_keys: Optional[List[str]] = None) -> List[Dict[str, str]]:
+
+def get_foundation_repos(foundation_keys: list[str] | None = None) -> list[dict[str, str]]:
     """
     Returns a flattened list of repos across targeted foundations with their metadata.
     """
@@ -134,9 +118,7 @@ def get_foundation_repos(foundation_keys: Optional[List[str]] = None) -> List[Di
         for repo in f_info["repos"]:
             if repo not in seen:
                 seen.add(repo)
-                matched_repos.append({
-                    "repo": repo,
-                    "foundation": badge,
-                    "default_labels": f_info["default_labels"]
-                })
+                matched_repos.append(
+                    {"repo": repo, "foundation": badge, "default_labels": f_info["default_labels"]}
+                )
     return matched_repos

@@ -1,7 +1,7 @@
 [project]
 name = "issuehawk"
 version = "0.1.0"
-description = "Add your description here"
+description = "Autonomous open-source career accelerator and high-impact GitHub issue curation agent (LFX / GSoC ready)"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -19,3 +19,16 @@ dependencies = [
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "SIM", "PERF", "RUF"]
+ignore = ["E501"]

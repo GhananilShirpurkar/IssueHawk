@@ -13,6 +13,40 @@ Upgrade IssueHawk from a static "good first issue" beginner scraper into an evol
 
 ---
 
+## How the Portfolio Rubric Works
+
+Defined in `tools/profile.py` (`build_system_prompt`) and enforced via structured JSON output in `tools/llm.py` (`IssueScore` / `score_issues`), the rubric scores candidates in batches of 10 using `gemini-2.5-flash`.
+
+### 1. Scored Dimensions & Ranking
+Each issue is evaluated across two `1–10` numeric scales plus structured guidance:
+* **`score` (1–10 — Overall Profile Fit):** Alignment with the developer's stack, preferred languages, progression tier, target foundations, and strategic focus.
+  * `9–10`: Exemplary Portfolio Opportunity (core subsystem/architecture in target stack or premier foundation).
+  * `7–8`: Solid Impact Contribution (non-trivial bug fix, feature module, or performance improvement).
+  * `4–6`: Marginal / Moderate (routine patch with limited portfolio uplift).
+  * `1–3`: Poor / Reject (trivial typos, docs-only edits, dependency bumps, or off-stack work).
+* **`impact_score` (1–10 — Portfolio & Mentorship Uplift):** Estimates how strongly a merged PR signals engineering craftsmanship to an LFX or GSoC mentor (`1` = 1-line typo/comment, `10` = headline LFX-ready subsystem feature).
+* **Qualitative Outputs:** `portfolio_rationale` (1-sentence CV/mentorship uplift summary), `explanation` (why it matches stack & tier), `implementation_hint` (where to start in the codebase), and `difficulty` (`beginner`, `intermediate`, or `advanced`).
+* **Thresholding & Ranking:** Issues below `profile.min_score` (default `6`) are negative-cached as `skipped_low_score` for 14 days in `data/memory.db`; passing issues are ranked descending by `(score * 1.5) + impact_score`.
+
+### 2. What "Architectural Depth" Means in Practice
+Rather than counting lines changed or hunting for `"good first issue"` tags, the rubric rewards:
+* **Multi-file & subsystem logic:** Changes spanning interfaces, state transitions, or module boundaries rather than single-line guards.
+* **Concurrency & performance:** Async streaming, backpressure, rate limiting, memory buffer handling, or hot-path optimizations.
+* **API & data-structure design:** Extending public contracts, schemas, or execution graphs with clear edge-case handling.
+* **Maintainer signal:** Issues with clear design boundaries or active mentor/maintainer discussion.
+
+### 3. Example: High-Impact Issue vs. Trivial Typo Fix
+
+| Dimension | High-Impact Issue (`kubernetes/kubernetes` / `langgraph`) | Trivial Typo Fix (`any/repo`) |
+|---|---|---|
+| **Sample Issue** | *"Implement adaptive rate-limiting and retry backoff for distributed streaming runner"* | *"Fix spelling typo in README installation section"* |
+| **Engineering Scope** | Multi-file controller/work-queue logic, concurrency, token replenishment under throttling | Single-line Markdown edit, zero runtime or architectural impact |
+| **`score` (1–10)** | `9–10` (matches backend/async stack & CNCF target) | `1–2` (explicitly penalized by `avoid` preferences & rubric) |
+| **`impact_score` (1–10)** | `9–10` (strong LFX/GSoC portfolio anchor) | `1` (no mentorship or engineering signal) |
+| **Pipeline Outcome** | Ranked near top, included in report, email, and webhooks | Filtered below `min_score` (`6`), negative-cached for 14 days |
+
+---
+
 ## Actionable Task Breakdown
 
 ### Task 1: Foundation & Program Registry (`tools/registry.py`)
