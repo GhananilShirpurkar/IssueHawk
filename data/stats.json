@@ -1,11 +1,11 @@
 {
-  "generated_at": "2026-12-14T04:57:11.519306+00:00",
-  "reports_count": 115,
+  "generated_at": "2026-12-20T18:14:45.110705+00:00",
+  "reports_count": 121,
   "issues": {
-    "total_tracked": 1130,
-    "emailed": 959,
-    "skipped_low_score": 68,
-    "claimed": 103,
+    "total_tracked": 1141,
+    "emailed": 968,
+    "skipped_low_score": 66,
+    "claimed": 107,
     "inactive_repo": 0,
     "processed": 0
   },
